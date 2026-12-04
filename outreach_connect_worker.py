@@ -1688,7 +1688,18 @@ class OutreachConnectWorker:
 
     def _process_second_attempt_safely(self) -> bool:
         try:
-            attempt = claim_second_attempt(client=self.client)
+            available_account_ids = tuple(
+                account.account_id
+                for account in self.scheduler.account_pool.accounts
+                if account.enabled and self.usage_store.get_usage(
+                    account_id=account.account_id,
+                ).is_available
+            )
+            if not available_account_ids:
+                return False
+            attempt = claim_second_attempt(
+                client=self.client, available_account_ids=available_account_ids,
+            )
             if attempt is None:
                 return False
             account_id = attempt["account_id"]

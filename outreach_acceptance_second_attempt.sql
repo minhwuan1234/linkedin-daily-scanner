@@ -1,5 +1,5 @@
 -- Keep both invitations under the original Connect job and target.
--- This migration records attempts; it does not queue or send invitations.
+-- This migration records attempts. It does not queue or send invitations.
 CREATE TABLE IF NOT EXISTS public.outreach_connect_attempts (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     job_id uuid NOT NULL REFERENCES public.outreach_jobs(id) ON DELETE CASCADE,

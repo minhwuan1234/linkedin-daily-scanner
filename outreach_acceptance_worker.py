@@ -308,7 +308,9 @@ class OutreachAcceptanceWorker:
 
             # The queued total is a snapshot from button-click time.
             # The live target list is authoritative when worker starts.
-            if not targets:
+            if not targets and not load_second_acceptance_targets(
+                client=self.client, job_id=source_job_id,
+            ):
                 update_acceptance_check_run(
                     check_id=check_id,
                     checked_count=0,

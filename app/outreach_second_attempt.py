@@ -142,7 +142,7 @@ def queue_second_attempt(*, client, target_id: str, active_account_ids: tuple[st
             return cur.fetchone()
 
 
-def claim_second_attempt(*, client) -> dict | None:
+def claim_second_attempt(*, client, available_account_ids: tuple[str, ...]) -> dict | None:
     """Claim one queued attempt without changing the original Connect target."""
     ensure_second_attempt_schema()
     with client.connect() as conn:
@@ -152,11 +152,14 @@ def claim_second_attempt(*, client) -> dict | None:
                        a.account_id, p.linkedin_url
                 FROM public.outreach_connect_attempts AS a
                 JOIN public.outreach_prospects AS p ON p.id = a.prospect_id
+                JOIN public.outreach_job_targets AS t ON t.id = a.target_id
                 WHERE a.attempt_number = 2 AND a.connect_status = 'pending'
+                  AND a.account_id = ANY(%s::text[])
+                  AND t.acceptance_status = 'pending'
                 ORDER BY a.created_at, a.id
                 FOR UPDATE OF a SKIP LOCKED
                 LIMIT 1
-            """)
+            """, (list(available_account_ids),))
             attempt = cur.fetchone()
             if not attempt:
                 return None
