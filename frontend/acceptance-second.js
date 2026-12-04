@@ -4,6 +4,7 @@
   const firstPanel = document.querySelector('#acceptanceFirstPanel');
   const secondPanel = document.querySelector('#acceptanceSecondPanel');
   const list = document.querySelector('#acceptanceSecondList');
+  const deleteButton = document.querySelector('#outreachAcceptanceDeleteSelectedButton');
   if (!firstTab || !secondTab || !firstPanel || !secondPanel || !list) return;
 
   function select(second) {
@@ -11,6 +12,7 @@
     secondTab.setAttribute('aria-selected', String(second));
     firstPanel.hidden = second;
     secondPanel.hidden = !second;
+    if (deleteButton) deleteButton.hidden = second;
     if (second) load();
   }
 
@@ -28,19 +30,33 @@
       let count = 0;
       for (const { job, targets } of results) {
         if (!targets.length) continue;
-        const heading = document.createElement('h4');
-        heading.textContent = job.display_name || job.batch_name || job.job_code || 'Batch';
-        list.append(heading);
+        const group = document.createElement('section');
+        group.className = 'acceptance-second-group';
+        const heading = document.createElement('div');
+        heading.className = 'acceptance-second-group-heading';
+        const title = document.createElement('strong');
+        title.textContent = job.display_name || job.batch_name || job.job_code || 'Batch';
+        const total = document.createElement('small');
+        total.textContent = `${targets.length} profiles`;
+        heading.append(title, total);
+        group.append(heading);
         for (const target of targets) {
           count++;
           const row = document.createElement('div');
           row.className = 'acceptance-second-row';
           const name = document.createElement('span');
-          name.textContent = `${target.linkedin_url} · ${target.second_attempt_id ? 'Lần 2 (' + target.second_account_id + '): ' + (target.second_acceptance_status !== 'not_checked' ? target.second_acceptance_status : target.second_connect_status) : 'Pending lần 1 · ' + target.first_account_id}`;
-          row.append(name);
+          name.className = 'acceptance-second-profile';
+          name.textContent = target.linkedin_url;
+          const status = document.createElement('span');
+          status.className = 'acceptance-second-state';
+          status.textContent = target.second_attempt_id
+            ? `Lần 2 · ${target.second_account_id} · ${target.second_acceptance_status !== 'not_checked' ? target.second_acceptance_status : target.second_connect_status}`
+            : `Pending lần 1 · ${target.first_account_id}`;
+          row.append(name, status);
           if (!target.second_attempt_id) {
             const button = document.createElement('button');
             button.type = 'button';
+            button.className = 'secondary-button';
             button.textContent = 'Connect lần 2';
             button.addEventListener('click', async () => {
               button.disabled = true;
@@ -55,8 +71,9 @@
             });
             row.append(button);
           }
-          list.append(row);
+          group.append(row);
         }
+        list.append(group);
       }
       if (!count) list.textContent = 'Không có người Pending trong kỳ đã chọn.';
     } catch (error) {
@@ -66,4 +83,10 @@
 
   firstTab.addEventListener('click', () => select(false));
   secondTab.addEventListener('click', () => select(true));
+  document.querySelector('#outreachAcceptanceCampaignFilter')?.addEventListener('change', () => {
+    if (secondTab.getAttribute('aria-selected') === 'true') setTimeout(load, 0);
+  });
+  document.querySelector('#outreachAcceptanceWeekMenu')?.addEventListener('click', () => {
+    if (secondTab.getAttribute('aria-selected') === 'true') setTimeout(load, 0);
+  });
 })();

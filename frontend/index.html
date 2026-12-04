@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="./sidebar.css?v=20261023-remove-settings-1" />
   <link rel="stylesheet" href="./workflow-nav.css?v=20261027-merged-messages-1" />
   <link rel="stylesheet" href="./connect-workspace.css?v=20261029-progress-tooltip-1" />
-  <link rel="stylesheet" href="./acceptance-workspace.css?v=20261027-remove-summary-1" />
+  <link rel="stylesheet" href="./acceptance-workspace.css?v=20261204-second-round-2" />
   <link rel="stylesheet" href="./recipients-workspace.css?v=20261027-merged-messages-1" />
   <link rel="stylesheet" href="./messages-workspace.css?v=20261102-campaign-groups-1" />
   <link rel="stylesheet" href="./replies-workspace.css?v=20261023-account-dropdown-1" />
@@ -579,16 +579,9 @@
       </section>
 
       <div class="acceptance-round-tabs" role="tablist" aria-label="Acceptance views">
-        <button id="acceptanceFirstTab" type="button" role="tab" aria-selected="true">Acceptance</button>
-        <button id="acceptanceSecondTab" type="button" role="tab" aria-selected="false">Connect lần 2</button>
+        <button id="acceptanceFirstTab" type="button" role="tab" aria-controls="acceptanceFirstPanel" aria-selected="true">Acceptance</button>
+        <button id="acceptanceSecondTab" type="button" role="tab" aria-controls="acceptanceSecondPanel" aria-selected="false">Connect lần 2</button>
       </div>
-      <section id="acceptanceSecondPanel" aria-label="Connect lần 2" hidden>
-        <p>Những người còn Pending sau lần kiểm tra đầu, theo batch gốc.</p>
-        <div id="acceptanceSecondList" role="list">Chọn Connect lần 2 để xem danh sách.</div>
-      </section>
-
-      <div class="history-results" id="acceptanceFirstPanel">
-
       <div class="acceptance-results-toolbar">
         <div class="acceptance-toolbar-filters">
           <div class="connect-custom-select acceptance-campaign-filter">
@@ -619,6 +612,13 @@
           Delete selected
         </button>
       </div>
+
+      <section id="acceptanceSecondPanel" role="tabpanel" aria-labelledby="acceptanceSecondTab" hidden>
+        <p class="acceptance-second-description">Những người còn Pending sau lần kiểm tra đầu, theo batch gốc.</p>
+        <div id="acceptanceSecondList" role="list">Chọn Connect lần 2 để xem danh sách.</div>
+      </section>
+
+      <div class="history-results" id="acceptanceFirstPanel" role="tabpanel" aria-labelledby="acceptanceFirstTab">
 
       <div id="outreachAcceptanceEmpty" class="outreach-job-empty">
         Select a week to view its Connect Jobs.
@@ -1419,7 +1419,7 @@
   <script src="./workspace-router.js?v=20261029-campaign-cache-1"></script>
   <script src="./campaign-cache.js?v=20261029-cache-1"></script>
   <script src="./app.js?v=20261117-session-poll-1"></script>
-  <script src="./acceptance-second.js?v=1"></script>
+  <script src="./acceptance-second.js?v=20261204-second-round-2"></script>
   <script src="./ready-notifications.js?v=20261026-ready-1"></script>
   <script src="./login.js?v=20260923-entry-3"></script>
   <script src="./usage-guide.js?v=20261027-connect-week-send-1"></script>
