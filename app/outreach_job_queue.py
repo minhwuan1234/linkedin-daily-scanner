@@ -179,16 +179,51 @@ class OutreachJobQueue:
     # CLAIM
     # =====================================================
 
+    def _claim_stale_running_job(self) -> OutreachConnectJob | None:
+        """Resume an abandoned job without resetting already processed targets.
+
+        A healthy Connect worker updates the job after each profile. Six hours
+        without progress is longer than a normal profile check or account turn.
+        The row lock prevents two workers from reclaiming the same job at once.
+        """
+        with self.client.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT id, job_code, status, input_count, target_count,
+                           duplicate_count, invalid_count, processed_count,
+                           success_count, failed_count
+                    FROM public.outreach_jobs
+                    WHERE job_type = 'connect' AND status = 'running'
+                      AND updated_at < now() - interval '6 hours'
+                    ORDER BY created_at
+                    FOR UPDATE SKIP LOCKED
+                    LIMIT 1
+                """)
+                row = cur.fetchone()
+                if row is None:
+                    return None
+                cur.execute("""
+                    UPDATE public.outreach_jobs
+                    SET updated_at = now()
+                    WHERE id = %s AND status = 'running'
+                """, (row['id'],))
+                return _row_to_job(row)
+
     def claim_next_job(
         self,
     ) -> OutreachConnectJob | None:
         """
-        Lấy Connect job pending cũ nhất.
+        Ưu tiên tiếp tục job running đã đứng yên quá 6 giờ;
+        nếu không có thì lấy Connect job pending cũ nhất.
 
         Sau khi tìm thấy:
             status -> running
             started_at -> now
         """
+
+        stale_job = self._claim_stale_running_job()
+        if stale_job is not None:
+            return stale_job
 
         response = (
             self.client
