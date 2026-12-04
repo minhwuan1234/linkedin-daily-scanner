@@ -144,6 +144,50 @@ def queue_second_attempt(*, client, target_id: str, active_account_ids: tuple[st
             return cur.fetchone()
 
 
+def queue_second_attempts_for_job(*, client, job_id: str, active_account_ids: tuple[str, ...], configured_account_ids: tuple[str, ...]) -> int:
+    """Queue every eligible first-round Pending target in one transaction."""
+    ensure_second_attempt_schema()
+    queued = 0
+    with client.connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT t.id, t.job_id, t.prospect_id, t.assigned_account_id,
+                       p.connect_status
+                FROM public.outreach_job_targets AS t
+                JOIN public.outreach_prospects AS p ON p.id = t.prospect_id
+                WHERE t.job_id = %s AND t.status = 'completed'
+                  AND t.acceptance_status = 'pending'
+                  AND NOT EXISTS (
+                    SELECT 1 FROM public.outreach_connect_attempts AS a
+                    WHERE a.target_id = t.id AND a.attempt_number = 2
+                  )
+                FOR UPDATE OF t
+            """, (job_id,))
+            for target in cur.fetchall():
+                if target['connect_status'] != 'invitation_sent':
+                    continue
+                account_id = next_account_id(
+                    target['assigned_account_id'], active_account_ids,
+                    configured_account_ids,
+                )
+                cur.execute("""
+                    INSERT INTO public.outreach_connect_attempts
+                        (job_id, target_id, prospect_id, attempt_number, account_id,
+                         connect_status, acceptance_status)
+                    VALUES (%s, %s, %s, 1, %s, 'invitation_sent', 'pending')
+                    ON CONFLICT (target_id, attempt_number) DO NOTHING
+                """, (target['job_id'], target['id'], target['prospect_id'],
+                      target['assigned_account_id']))
+                cur.execute("""
+                    INSERT INTO public.outreach_connect_attempts
+                        (job_id, target_id, prospect_id, attempt_number, account_id)
+                    VALUES (%s, %s, %s, 2, %s)
+                    ON CONFLICT (target_id, attempt_number) DO NOTHING
+                """, (target['job_id'], target['id'], target['prospect_id'], account_id))
+                queued += cur.rowcount
+    return queued
+
+
 def claim_second_attempt(*, client, available_account_ids: tuple[str, ...]) -> dict | None:
     """Claim one queued attempt without changing the original Connect target."""
     ensure_second_attempt_schema()

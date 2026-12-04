@@ -623,14 +623,6 @@
   border-top: 1px solid #e8e8e5;
 }
 
-.acceptance-second-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 16px;
-}
-
 .acceptance-second-group-heading {
   color: #37352f;
   font-size: 12px;
@@ -674,44 +666,5 @@
 .acceptance-second-outcome-queued { background: #85aee5; }
 .acceptance-second-outcome-waiting { background: #eab44a; }
 .acceptance-second-outcome-failed { background: #d96565; }
-
-.acceptance-second-details {
-  background: #fbfbfa;
-  border-top: 1px solid #e8e8e5;
-}
-
-.acceptance-second-details[hidden] {
-  display: none !important;
-}
-
-.acceptance-second-row + .acceptance-second-row {
-  border-top: 1px solid #e8e8e5;
-}
-
-.acceptance-second-profile {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: #37352f;
-  font-size: 12px;
-}
-
-.acceptance-second-state {
-  color: #858580;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.acceptance-second-row .secondary-button {
-  min-height: 34px;
-  padding: 6px 12px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-@media (max-width: 680px) {
-  .acceptance-second-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .acceptance-second-state { grid-column: 1; grid-row: 2; }
-  .acceptance-second-row .secondary-button { grid-column: 2; grid-row: 1 / 3; }
-}
 
 #acceptanceFirstPanel[hidden], #acceptanceSecondPanel[hidden] { display: none !important; }

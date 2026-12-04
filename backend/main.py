@@ -37,6 +37,7 @@ from app.outreach_second_attempt import (
     SecondAttemptUnavailable,
     list_second_attempt_candidates,
     queue_second_attempt,
+    queue_second_attempts_for_job,
 )
 from app.postgres_client import Client as OutreachPostgresClient
 
@@ -650,6 +651,26 @@ async def list_outreach_second_attempts(job_id: str) -> JSONResponse:
     except Exception:
         logger.exception("Could not list second Connect attempts")
         return JSONResponse(status_code=500, content={"ok": False, "error": "Could not load second attempts"})
+
+
+@app.post("/api/outreach/connect/jobs/{job_id}/second-attempts")
+async def create_outreach_second_attempts_for_job(job_id: str) -> JSONResponse:
+    try:
+        from app.outreach_account_pool import OutreachAccountPool
+        pool = OutreachAccountPool()
+        queued = queue_second_attempts_for_job(
+            client=OutreachPostgresClient(), job_id=job_id,
+            active_account_ids=tuple(
+                account.account_id for account in pool.accounts if account.enabled
+            ),
+            configured_account_ids=tuple(account.account_id for account in pool.accounts),
+        )
+        return JSONResponse(content={"ok": True, "queued": queued})
+    except SecondAttemptUnavailable as exc:
+        return JSONResponse(status_code=409, content={"ok": False, "error": str(exc)})
+    except Exception:
+        logger.exception("Could not queue second Connect attempts for job")
+        return JSONResponse(status_code=500, content={"ok": False, "error": "Could not queue second attempts"})
 
 
 @app.post("/api/outreach/connect/targets/{target_id}/second-attempt")

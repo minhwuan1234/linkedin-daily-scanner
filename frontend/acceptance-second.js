@@ -6,7 +6,6 @@
   const list = document.querySelector('#acceptanceSecondList');
   const deleteButton = document.querySelector('#outreachAcceptanceDeleteSelectedButton');
   if (!firstTab || !secondTab || !firstPanel || !secondPanel || !list) return;
-  const expandedJobs = new Set();
   let loadNumber = 0;
 
   function select(second) {
@@ -77,12 +76,26 @@
           segment.style.width = `${Math.max(0, total) / targets.length * 100}%`;
           outcomes.append(segment);
         }
-        const toggle = document.createElement('button');
-        toggle.type = 'button';
-        toggle.className = 'secondary-button';
-        toggle.textContent = expandedJobs.has(String(job.id)) ? 'Hide profiles' : 'View profiles';
-        toggle.setAttribute('aria-expanded', String(expandedJobs.has(String(job.id))));
-        for (const value of [jobName, connect, String(job.target_count || 0), acceptance, String(targets.length), `${queued} / ${targets.length}`, outcomes, toggle]) {
+        const connectButton = document.createElement('button');
+        connectButton.type = 'button';
+        connectButton.className = 'secondary-button';
+        connectButton.textContent = queued === targets.length ? 'Đã xếp lượt 2' : 'Connect lần 2';
+        connectButton.disabled = queued === targets.length;
+        connectButton.addEventListener('click', async () => {
+          connectButton.disabled = true;
+          connectButton.textContent = 'Đang xếp lượt…';
+          try {
+            const response = await fetch(`/api/outreach/connect/jobs/${encodeURIComponent(job.id)}/second-attempts`, { method: 'POST' });
+            const result = await response.json();
+            if (!response.ok || !result.ok) throw new Error(result.error || 'Không xếp được lượt 2');
+            await load();
+          } catch (error) {
+            connectButton.disabled = false;
+            connectButton.textContent = 'Connect lần 2';
+            window.alert(error.message);
+          }
+        });
+        for (const value of [jobName, connect, String(job.target_count || 0), acceptance, String(targets.length), `${queued} / ${targets.length}`, outcomes, connectButton]) {
           const summaryCell = document.createElement('div');
           summaryCell.className = 'acceptance-second-summary-cell';
           if (value instanceof Node) summaryCell.append(value);
@@ -90,51 +103,7 @@
           heading.append(summaryCell);
         }
         group.append(heading);
-        const details = document.createElement('div');
-        details.className = 'acceptance-second-details';
-        details.hidden = !expandedJobs.has(String(job.id));
-        toggle.addEventListener('click', () => {
-          details.hidden = !details.hidden;
-          const isOpen = !details.hidden;
-          toggle.textContent = isOpen ? 'Hide profiles' : 'View profiles';
-          toggle.setAttribute('aria-expanded', String(isOpen));
-          if (isOpen) expandedJobs.add(String(job.id));
-          else expandedJobs.delete(String(job.id));
-        });
-        for (const target of targets) {
-          count++;
-          const row = document.createElement('div');
-          row.className = 'acceptance-second-row';
-          const name = document.createElement('span');
-          name.className = 'acceptance-second-profile';
-          name.textContent = target.linkedin_url;
-          const status = document.createElement('span');
-          status.className = 'acceptance-second-state';
-          status.textContent = target.second_attempt_id
-            ? `Lần 2 · ${target.second_account_id} · ${target.second_acceptance_status !== 'not_checked' ? target.second_acceptance_status : target.second_connect_status}`
-            : `Pending lần 1 · ${target.first_account_id}`;
-          row.append(name, status);
-          if (!target.second_attempt_id) {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'secondary-button';
-            button.textContent = 'Connect lần 2';
-            button.addEventListener('click', async () => {
-              button.disabled = true;
-              try {
-                const response = await fetch(`/api/outreach/connect/targets/${encodeURIComponent(target.target_id)}/second-attempt`, { method: 'POST' });
-                if (!response.ok) throw new Error((await response.json()).error || 'Không xếp được lượt 2');
-                await load();
-              } catch (error) {
-                button.disabled = false;
-                window.alert(error.message);
-              }
-            });
-            row.append(button);
-          }
-          details.append(row);
-        }
-        group.append(details);
+        count += targets.length;
         list.append(group);
       }
       if (!count) list.replaceChildren('Không có người Pending trong kỳ đã chọn.');
