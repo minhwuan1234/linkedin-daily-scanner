@@ -653,7 +653,10 @@
 
 .acceptance-second-outcomes {
   display: flex;
+  width: 100%;
+  min-width: 0;
   height: 8px;
+  flex: 1 1 auto;
   overflow: hidden;
   border-radius: 999px;
   background: #e9e9e7;
