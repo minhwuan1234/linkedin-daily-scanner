@@ -45,15 +45,20 @@ def list_second_attempt_candidates(*, client, job_id: str) -> list[dict]:
             return cur.fetchall()
 
 
-def next_account_id(previous_account_id: str, active_account_ids: tuple[str, ...]) -> str:
+def next_account_id(previous_account_id: str, active_account_ids: tuple[str, ...], configured_account_ids: tuple[str, ...] | None = None) -> str:
     """Pick the next configured account, wrapping once; never reuse the first."""
-    accounts = tuple(dict.fromkeys(active_account_ids))
+    accounts = tuple(dict.fromkeys(configured_account_ids or active_account_ids))
+    active = frozenset(active_account_ids)
     if previous_account_id not in accounts:
-        raise SecondAttemptUnavailable("The original account is no longer active")
-    if len(accounts) < 2:
+        raise SecondAttemptUnavailable("The original account is not configured")
+    if not active or (len(active) == 1 and previous_account_id in active):
         raise SecondAttemptUnavailable("A second active account is required")
     index = accounts.index(previous_account_id)
-    return accounts[(index + 1) % len(accounts)]
+    for step in range(1, len(accounts)):
+        candidate = accounts[(index + step) % len(accounts)]
+        if candidate in active:
+            return candidate
+    raise SecondAttemptUnavailable("No different active account is available")
 
 
 def eligible_for_second_attempt(
@@ -78,7 +83,7 @@ def should_delete_after_second_check(
     )
 
 
-def queue_second_attempt(*, client, target_id: str, active_account_ids: tuple[str, ...]) -> dict:
+def queue_second_attempt(*, client, target_id: str, active_account_ids: tuple[str, ...], configured_account_ids: tuple[str, ...] | None = None) -> dict:
     """Queue exactly one second invitation under the original job and target.
 
     The worker must consume this queue through the normal account usage limits.
@@ -113,7 +118,7 @@ def queue_second_attempt(*, client, target_id: str, active_account_ids: tuple[st
                 raise SecondAttemptUnavailable("Target is not eligible for a second invitation")
 
             account_id = next_account_id(
-                target["assigned_account_id"], active_account_ids,
+                target["assigned_account_id"], active_account_ids, configured_account_ids,
             )
             cur.execute("""
                 INSERT INTO public.outreach_connect_attempts

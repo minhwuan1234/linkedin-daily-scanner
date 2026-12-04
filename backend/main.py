@@ -655,11 +655,16 @@ async def list_outreach_second_attempts(job_id: str) -> JSONResponse:
 @app.post("/api/outreach/connect/targets/{target_id}/second-attempt")
 async def create_outreach_second_attempt(target_id: str) -> JSONResponse:
     try:
-        from app.outreach_account_pool import OutreachAccountPoolSettings
-        account_ids = OutreachAccountPoolSettings.from_environment().account_ids
+        from app.outreach_account_pool import OutreachAccountPool
+        pool = OutreachAccountPool()
+        account_ids = tuple(
+            account.account_id for account in pool.accounts
+            if account.enabled
+        )
         attempt = queue_second_attempt(
             client=OutreachPostgresClient(), target_id=target_id,
             active_account_ids=account_ids,
+            configured_account_ids=tuple(account.account_id for account in pool.accounts),
         )
         return JSONResponse(status_code=201, content=jsonable_encoder({"ok": True, "attempt": attempt}))
     except SecondAttemptUnavailable as exc:

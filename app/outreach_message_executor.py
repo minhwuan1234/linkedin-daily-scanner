@@ -483,6 +483,21 @@ def execute_one_prepared_message_target(
             "template is required."
         )
 
+    candidate = (
+        active_client.table(MESSAGE_TARGET_TABLE)
+        .select("assigned_account_id")
+        .eq("id", target_id)
+        .limit(1)
+        .execute()
+    )
+    candidate_rows = list(candidate.data or [])
+    if candidate_rows:
+        candidate_account_id = _safe_text(candidate_rows[0].get("assigned_account_id"))
+        if candidate_account_id and not OutreachAccountPool().get_account(candidate_account_id).enabled:
+            raise OutreachMessageExecutorError(
+                f"Outreach account is paused: {candidate_account_id}"
+            )
+
     target = claim_prepared_message_target(
         target_id,
         client=active_client,

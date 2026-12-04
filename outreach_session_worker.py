@@ -236,6 +236,12 @@ async def process_account(
     pool: OutreachAccountPool,
     account_id: str,
 ) -> None:
+    try:
+        if not pool.get_account(account_id).enabled:
+            logger.info("Skipping paused account session check: %s", account_id)
+            return
+    except KeyError:
+        pass
     claimed = await claim_session_check(
         client,
         account_id=account_id,

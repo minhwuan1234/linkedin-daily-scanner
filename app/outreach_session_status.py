@@ -281,6 +281,11 @@ def queue_outreach_session_checks(
 
     active_client = client or get_outreach_supabase_client()
     accounts = _account_rows_from_pool()
+    enabled_ids = {
+        account.account_id
+        for account in OutreachAccountPool().accounts
+        if account.enabled
+    }
 
     account_by_id = {
         item[
@@ -306,6 +311,7 @@ def queue_outreach_session_checks(
                 "account_id"
             ]
             for item in accounts
+            if item["account_id"] in enabled_ids
         ]
     )
 
@@ -327,6 +333,10 @@ def queue_outreach_session_checks(
         if account_id not in allowed_ids:
             raise OutreachSessionStatusError(
                 f"Unknown Outreach account: {account_id}"
+            )
+        if account_id not in enabled_ids:
+            raise OutreachSessionStatusError(
+                f"Outreach account is paused: {account_id}"
             )
 
         seen.add(

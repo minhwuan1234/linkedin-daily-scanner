@@ -22,6 +22,22 @@ DEFAULT_OUTREACH_ACCOUNT_IDS = (
     "outreach_account_07",
 )
 
+# Temporarily paused across Connect, Acceptance, Messages, Replies and session checks.
+# Keep both accounts in the pool so historical assignments and UI labels remain valid.
+DEFAULT_PAUSED_OUTREACH_ACCOUNT_IDS = frozenset({
+    "outreach_account_06",
+    "outreach_account_07",
+})
+
+
+def _paused_outreach_account_ids() -> frozenset[str]:
+    configured = os.environ.get("OUTREACH_PAUSED_ACCOUNT_IDS")
+    if configured is None:
+        return DEFAULT_PAUSED_OUTREACH_ACCOUNT_IDS
+    return frozenset(
+        item.strip() for item in configured.split(",") if item.strip()
+    )
+
 LEGACY_OUTREACH_ACCOUNT_IDS = frozenset(
     f"outreach_account_{number:02d}" for number in range(1, 6)
 )
@@ -324,7 +340,7 @@ class OutreachAccountPool:
                     .profile_root
                     / account_id
                 ).resolve(),
-                enabled=True,
+                enabled=account_id not in _paused_outreach_account_ids(),
             )
             for account_id
             in self.settings.account_ids

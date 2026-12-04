@@ -6,6 +6,7 @@ from app.postgres_client import Client
 
 from app.outreach_dashboard_store import get_outreach_client
 from app.outreach_reply_direction import profile_slug_key
+from app.outreach_account_pool import OutreachAccountPool
 
 
 REPLY_TABLE = "outreach_reply_messages"
@@ -74,6 +75,9 @@ def prepare_reply_send(
     if not reply_rows:
         raise OutreachReplySendStoreError("Reply conversation was not found.")
     reply = dict(reply_rows[0])
+    account_id = _safe_text(reply.get("assigned_account_id"))
+    if not OutreachAccountPool().get_account(account_id).enabled:
+        raise OutreachReplySendStoreError(f"Outreach account is paused: {account_id}")
     if not profile_slug_key(reply.get("linkedin_url")):
         raise OutreachReplySendStoreError(
             "This Unread conversation has no verified LinkedIn profile URL; "
@@ -151,6 +155,19 @@ def queue_prepared_reply_send(
         raise OutreachReplySendStoreError("reply_id is required.")
 
     active_client = client or get_outreach_client()
+    prepared = (
+        active_client.table(REPLY_SEND_TABLE)
+        .select("assigned_account_id")
+        .eq("reply_id", cleaned_reply_id)
+        .eq("status", "prepared")
+        .limit(1)
+        .execute()
+    )
+    prepared_rows = list(prepared.data or [])
+    if prepared_rows:
+        account_id = _safe_text(prepared_rows[0].get("assigned_account_id"))
+        if not OutreachAccountPool().get_account(account_id).enabled:
+            raise OutreachReplySendStoreError(f"Outreach account is paused: {account_id}")
     response = (
         active_client.table(REPLY_SEND_TABLE)
         .update(

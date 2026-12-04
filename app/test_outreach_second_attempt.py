@@ -13,6 +13,11 @@ class SecondAttemptRulesTest(unittest.TestCase):
         self.assertEqual(next_account_id("03", ("01", "02", "03")), "01")
         with self.assertRaises(SecondAttemptUnavailable):
             next_account_id("01", ("01",))
+        self.assertEqual(
+            next_account_id("06", ("01", "02", "03", "04", "05"),
+                            ("01", "02", "03", "04", "05", "06", "07")),
+            "01",
+        )
 
     def test_only_pending_first_invitation_is_eligible(self):
         self.assertTrue(eligible_for_second_attempt(
