@@ -597,7 +597,7 @@
   display: grid;
   min-width: 1050px;
   grid-template-columns: minmax(180px, 1.5fr) minmax(95px, .75fr) minmax(65px, .55fr) minmax(125px, .9fr) minmax(95px, .65fr) minmax(80px, .6fr) minmax(160px, 1.25fr) minmax(115px, .85fr);
-  align-items: center;
+  align-items: stretch;
 }
 
 .acceptance-second-table-header {
@@ -609,7 +609,9 @@
 
 .acceptance-second-table-header > span,
 .acceptance-second-group-heading > * {
+  display: flex;
   min-width: 0;
+  align-items: center;
   padding: 11px 12px;
 }
 
