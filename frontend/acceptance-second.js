@@ -6,6 +6,8 @@
   const list = document.querySelector('#acceptanceSecondList');
   const deleteButton = document.querySelector('#outreachAcceptanceDeleteSelectedButton');
   if (!firstTab || !secondTab || !firstPanel || !secondPanel || !list) return;
+  const expandedJobs = new Set();
+  let loadNumber = 0;
 
   function select(second) {
     firstTab.setAttribute('aria-selected', String(!second));
@@ -17,6 +19,7 @@
   }
 
   async function load() {
+    const currentLoad = ++loadNumber;
     list.replaceChildren();
     list.textContent = 'Đang tải…';
     try {
@@ -26,7 +29,16 @@
         if (!response.ok) throw new Error('Không tải được danh sách');
         return { job, targets: (await response.json()).targets || [] };
       }));
+      if (currentLoad !== loadNumber) return;
       list.replaceChildren();
+      const tableHeader = document.createElement('div');
+      tableHeader.className = 'acceptance-second-table-header';
+      for (const label of ['Job', 'Connect', 'Profiles', 'Acceptance', 'Pending lần 1', 'Lần 2', 'Outcomes', 'Actions']) {
+        const heading = document.createElement('span');
+        heading.textContent = label;
+        tableHeader.append(heading);
+      }
+      list.append(tableHeader);
       let count = 0;
       for (const { job, targets } of results) {
         if (!targets.length) continue;
@@ -34,12 +46,61 @@
         group.className = 'acceptance-second-group';
         const heading = document.createElement('div');
         heading.className = 'acceptance-second-group-heading';
+        const jobName = document.createElement('div');
+        jobName.className = 'acceptance-second-job';
         const title = document.createElement('strong');
-        title.textContent = job.display_name || job.batch_name || job.job_code || 'Batch';
-        const total = document.createElement('small');
-        total.textContent = `${targets.length} profiles`;
-        heading.append(title, total);
+        title.textContent = getConnectCampaignLabel(job) || job.job_code || 'Batch';
+        const created = document.createElement('span');
+        created.className = 'outreach-table-subtext';
+        created.textContent = formatDate(job.created_at);
+        jobName.append(title, created);
+        const connect = document.createElement('span');
+        connect.className = `pill ${getOutreachPillClass(job.status)}`;
+        connect.textContent = statusLabel(job.status);
+        const acceptance = document.createElement('span');
+        const acceptanceStatus = getAcceptanceDisplayStatus(job.acceptance);
+        acceptance.className = `pill ${getOutreachPillClass(acceptanceStatus)}`;
+        acceptance.textContent = getAcceptanceStatusLabel(job.acceptance);
+        const queued = targets.filter(target => target.second_attempt_id).length;
+        const accepted = targets.filter(target => target.second_acceptance_status === 'accepted').length;
+        const failed = targets.filter(target => target.second_connect_status === 'failed').length;
+        const outcomes = document.createElement('div');
+        outcomes.className = 'acceptance-second-outcomes';
+        outcomes.title = `Chưa xếp ${targets.length - queued} · Đã xếp ${queued - accepted - failed} · Accepted ${accepted} · Lỗi ${failed}`;
+        outcomes.setAttribute('aria-label', outcomes.title);
+        for (const [kind, total] of [
+          ['accepted', accepted], ['queued', queued - accepted - failed],
+          ['waiting', targets.length - queued], ['failed', failed],
+        ]) {
+          const segment = document.createElement('span');
+          segment.className = `acceptance-second-outcome-${kind}`;
+          segment.style.width = `${Math.max(0, total) / targets.length * 100}%`;
+          outcomes.append(segment);
+        }
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'secondary-button';
+        toggle.textContent = expandedJobs.has(String(job.id)) ? 'Hide profiles' : 'View profiles';
+        toggle.setAttribute('aria-expanded', String(expandedJobs.has(String(job.id))));
+        for (const value of [jobName, connect, String(job.target_count || 0), acceptance, String(targets.length), `${queued} / ${targets.length}`, outcomes, toggle]) {
+          const summaryCell = document.createElement('div');
+          summaryCell.className = 'acceptance-second-summary-cell';
+          if (value instanceof Node) summaryCell.append(value);
+          else summaryCell.textContent = value;
+          heading.append(summaryCell);
+        }
         group.append(heading);
+        const details = document.createElement('div');
+        details.className = 'acceptance-second-details';
+        details.hidden = !expandedJobs.has(String(job.id));
+        toggle.addEventListener('click', () => {
+          details.hidden = !details.hidden;
+          const isOpen = !details.hidden;
+          toggle.textContent = isOpen ? 'Hide profiles' : 'View profiles';
+          toggle.setAttribute('aria-expanded', String(isOpen));
+          if (isOpen) expandedJobs.add(String(job.id));
+          else expandedJobs.delete(String(job.id));
+        });
         for (const target of targets) {
           count++;
           const row = document.createElement('div');
@@ -71,13 +132,14 @@
             });
             row.append(button);
           }
-          group.append(row);
+          details.append(row);
         }
+        group.append(details);
         list.append(group);
       }
-      if (!count) list.textContent = 'Không có người Pending trong kỳ đã chọn.';
+      if (!count) list.replaceChildren('Không có người Pending trong kỳ đã chọn.');
     } catch (error) {
-      list.textContent = error.message;
+      if (currentLoad === loadNumber) list.textContent = error.message;
     }
   }
 

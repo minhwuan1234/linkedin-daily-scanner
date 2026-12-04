@@ -585,21 +585,44 @@
   min-width: 0;
 }
 
-.acceptance-second-description {
-  margin: 0 0 14px;
-  color: #858580;
-  font-size: 12px;
+#acceptanceSecondList {
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid #e5e5e1;
+  border-radius: 9px;
+}
+
+.acceptance-second-table-header,
+.acceptance-second-group-heading {
+  display: grid;
+  min-width: 1050px;
+  grid-template-columns: minmax(180px, 1.5fr) minmax(95px, .75fr) minmax(65px, .55fr) minmax(125px, .9fr) minmax(95px, .65fr) minmax(80px, .6fr) minmax(160px, 1.25fr) minmax(115px, .85fr);
+  align-items: center;
+}
+
+.acceptance-second-table-header {
+  background: #f7f7f5;
+  color: #77766f;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.acceptance-second-table-header > span,
+.acceptance-second-group-heading > * {
+  min-width: 0;
+  padding: 11px 12px;
+}
+
+.acceptance-second-table-header > span + span,
+.acceptance-second-group-heading > * + * {
+  border-left: 1px solid #e8e8e5;
 }
 
 .acceptance-second-group {
-  margin-bottom: 16px;
-  overflow: hidden;
-  border: 1px solid #e5e5e1;
-  border-radius: 9px;
   background: #fff;
+  border-top: 1px solid #e8e8e5;
 }
 
-.acceptance-second-group-heading,
 .acceptance-second-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -609,17 +632,56 @@
 }
 
 .acceptance-second-group-heading {
-  background: #f7f7f5;
   color: #37352f;
   font-size: 12px;
+  min-height: 66px;
+}
+
+.acceptance-second-group-heading:hover {
+  background: #fbfbfa;
+}
+
+.acceptance-second-job {
+  display: grid;
+  gap: 4px;
+}
+
+.acceptance-second-job strong {
   font-weight: 650;
 }
 
-.acceptance-second-group-heading small {
-  grid-column: 3;
-  color: #858580;
+.acceptance-second-group-heading .secondary-button {
+  width: 100%;
+  padding: 7px 8px !important;
   font-size: 11px;
-  font-weight: 500;
+  white-space: nowrap;
+}
+
+.acceptance-second-outcomes {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e9e9e7;
+}
+
+.acceptance-second-outcomes > span {
+  display: block;
+  height: 100%;
+}
+
+.acceptance-second-outcome-accepted { background: #43bf9b; }
+.acceptance-second-outcome-queued { background: #85aee5; }
+.acceptance-second-outcome-waiting { background: #eab44a; }
+.acceptance-second-outcome-failed { background: #d96565; }
+
+.acceptance-second-details {
+  background: #fbfbfa;
+  border-top: 1px solid #e8e8e5;
+}
+
+.acceptance-second-details[hidden] {
+  display: none !important;
 }
 
 .acceptance-second-row + .acceptance-second-row {
