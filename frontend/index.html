@@ -578,7 +578,16 @@
         </div>
       </section>
 
-      <div class="history-results">
+      <div class="acceptance-round-tabs" role="tablist" aria-label="Acceptance views">
+        <button id="acceptanceFirstTab" type="button" role="tab" aria-selected="true">Acceptance</button>
+        <button id="acceptanceSecondTab" type="button" role="tab" aria-selected="false">Connect lần 2</button>
+      </div>
+      <section id="acceptanceSecondPanel" aria-label="Connect lần 2" hidden>
+        <p>Những người còn Pending sau lần kiểm tra đầu, theo batch gốc.</p>
+        <div id="acceptanceSecondList" role="list">Chọn Connect lần 2 để xem danh sách.</div>
+      </section>
+
+      <div class="history-results" id="acceptanceFirstPanel">
 
       <div class="acceptance-results-toolbar">
         <div class="acceptance-toolbar-filters">
@@ -1410,6 +1419,7 @@
   <script src="./workspace-router.js?v=20261029-campaign-cache-1"></script>
   <script src="./campaign-cache.js?v=20261029-cache-1"></script>
   <script src="./app.js?v=20261117-session-poll-1"></script>
+  <script src="./acceptance-second.js?v=1"></script>
   <script src="./ready-notifications.js?v=20261026-ready-1"></script>
   <script src="./login.js?v=20260923-entry-3"></script>
   <script src="./usage-guide.js?v=20261027-connect-week-send-1"></script>

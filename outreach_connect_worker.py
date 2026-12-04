@@ -32,6 +32,7 @@ from app.settings import (
     load_settings,
 )
 from app.telemetry import LinkedInOutreachTelemetry
+from app.outreach_second_attempt import claim_second_attempt, finish_second_attempt
 
 
 TARGET_TABLE = "outreach_job_targets"
@@ -1657,6 +1658,8 @@ class OutreachConnectWorker:
 
         try:
             while not self._stop_requested:
+                if self._process_second_attempt_safely():
+                    continue
                 job = (
                     self._claim_next_job_safely()
                 )
@@ -1682,6 +1685,47 @@ class OutreachConnectWorker:
             print(
                 "Outreach Connect Worker stopped."
             )
+
+    def _process_second_attempt_safely(self) -> bool:
+        try:
+            attempt = claim_second_attempt(client=self.client)
+            if attempt is None:
+                return False
+            account_id = attempt["account_id"]
+            usage = self.usage_store.get_usage(account_id=account_id)
+            if not usage.is_available:
+                finish_second_attempt(
+                    client=self.client, attempt_id=attempt["id"], status="pending",
+                )
+                return False
+            account = self.scheduler.account_pool.get_account(account_id)
+            if not account.enabled:
+                finish_second_attempt(
+                    client=self.client, attempt_id=attempt["id"], status="pending",
+                )
+                return False
+            browser = account.create_browser_manager()
+            try:
+                browser.start()
+                result = connect_profile(browser=browser, linkedin_url=attempt["linkedin_url"])
+                if result.status == "invitation_sent":
+                    self.usage_store.record_invitation_sent(account_id=account_id)
+                finish_second_attempt(
+                    client=self.client, attempt_id=attempt["id"],
+                    status="invitation_sent" if result.status == "invitation_sent" else "failed",
+                    error=None if result.status == "invitation_sent" else result.message,
+                )
+            except Exception as exc:
+                finish_second_attempt(
+                    client=self.client, attempt_id=attempt["id"], status="failed",
+                    error=f"{type(exc).__name__}: {exc}",
+                )
+            finally:
+                browser.stop()
+            return True
+        except Exception as exc:
+            print(f"Second Connect attempt error: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return False
 
     # =====================================================
     # CLAIM

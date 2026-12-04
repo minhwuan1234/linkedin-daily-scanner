@@ -24,6 +24,11 @@ from app.outreach_acceptance_store import (
 from app.outreach_account_pool import (
     OutreachAccountPool,
 )
+from app.outreach_second_attempt import (
+    delete_person_after_second_pending,
+    load_second_acceptance_targets,
+    save_second_acceptance_result,
+)
 from app.outreach_acceptance_schedule import AcceptanceSchedule
 from app.outreach_acceptance_recheck import scan_connect_week
 
@@ -583,6 +588,45 @@ class OutreachAcceptanceWorker:
                 )
 
             # ---------------------------------------------
+            # Check the second invitation with its own account in the same batch.
+            second_targets = load_second_acceptance_targets(
+                client=self.client, job_id=source_job_id,
+            )
+            for second in second_targets:
+                if second['acceptance_status'] == 'pending':
+                    delete_person_after_second_pending(
+                        client=self.client, attempt_id=second['id'],
+                    )
+                    continue
+                if self._stop_requested:
+                    raise RuntimeError("Worker stop requested during second Acceptance Check")
+                account = self.account_pool.get_account(second['account_id'])
+                if not account.enabled:
+                    continue
+                browser = account.create_browser_manager()
+                try:
+                    browser.start()
+                    try:
+                        second_result = check_profile_acceptance(
+                            browser=browser, linkedin_url=second['linkedin_url'],
+                        )
+                    except Exception as exc:
+                        second_result = LinkedInAcceptanceResult(
+                            linkedin_url=second['linkedin_url'], final_url='',
+                            status='check_failed',
+                            message=f'worker_error: {type(exc).__name__}: {exc}',
+                        )
+                    save_second_acceptance_result(
+                        client=self.client, attempt_id=second['id'],
+                        status=second_result.status,
+                    )
+                    if second_result.status == 'pending':
+                        delete_person_after_second_pending(
+                            client=self.client, attempt_id=second['id'],
+                        )
+                finally:
+                    browser.stop()
+
             # COMPLETE RUN
             # ---------------------------------------------
             self._prepare_ready_batches_safely(force=True)

@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from backend.dashboard_pages import router as dashboard_pages_router
@@ -32,6 +33,12 @@ from app.outreach_acceptance_store import (
     list_acceptance_check_history,
     queue_acceptance_check_run,
 )
+from app.outreach_second_attempt import (
+    SecondAttemptUnavailable,
+    list_second_attempt_candidates,
+    queue_second_attempt,
+)
+from app.postgres_client import Client as OutreachPostgresClient
 
 from app.outreach_acceptance_insights_store import (
     OutreachAcceptanceInsightsStoreError,
@@ -631,6 +638,35 @@ async def get_outreach_acceptance_check_history_api(
             "runs": runs,
         },
     )
+
+
+@app.get("/api/outreach/connect/jobs/{job_id}/second-attempts")
+async def list_outreach_second_attempts(job_id: str) -> JSONResponse:
+    try:
+        rows = list_second_attempt_candidates(
+            client=OutreachPostgresClient(), job_id=job_id,
+        )
+        return JSONResponse(content=jsonable_encoder({"ok": True, "targets": rows}))
+    except Exception:
+        logger.exception("Could not list second Connect attempts")
+        return JSONResponse(status_code=500, content={"ok": False, "error": "Could not load second attempts"})
+
+
+@app.post("/api/outreach/connect/targets/{target_id}/second-attempt")
+async def create_outreach_second_attempt(target_id: str) -> JSONResponse:
+    try:
+        from app.outreach_account_pool import OutreachAccountPoolSettings
+        account_ids = OutreachAccountPoolSettings.from_environment().account_ids
+        attempt = queue_second_attempt(
+            client=OutreachPostgresClient(), target_id=target_id,
+            active_account_ids=account_ids,
+        )
+        return JSONResponse(status_code=201, content=jsonable_encoder({"ok": True, "attempt": attempt}))
+    except SecondAttemptUnavailable as exc:
+        return JSONResponse(status_code=409, content={"ok": False, "error": str(exc)})
+    except Exception:
+        logger.exception("Could not queue second Connect attempt")
+        return JSONResponse(status_code=500, content={"ok": False, "error": "Could not queue second attempt"})
 
 
 @app.post(

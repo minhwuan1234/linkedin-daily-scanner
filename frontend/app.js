@@ -3486,6 +3486,36 @@ function renderOutreachAcceptanceJobs(
       );
     }
 
+    const secondRoundLabel = document.createElement('span');
+    secondRoundLabel.className = 'outreach-table-subtext';
+    const acceptanceRowElement = fragment.querySelector('tr');
+    acceptanceRowElement?.querySelector('.acceptance-job-name')?.append(secondRoundLabel);
+    if (job.id) {
+      fetch(`/api/outreach/connect/jobs/${encodeURIComponent(job.id)}/second-attempts`)
+        .then(response => response.ok ? response.json() : null)
+        .then(data => {
+          const rounds = (data?.targets || []).filter(target => target.second_attempt_id);
+          if (!rounds.length) return;
+          const acceptedSecond = rounds.filter(target => target.second_acceptance_status === 'accepted').length;
+          secondRoundLabel.textContent = `Lần 2: ${rounds.length} · Accepted ${acceptedSecond}`;
+          if (acceptedSecond && acceptance) {
+            outcomeCounts.accepted += acceptedSecond;
+            outcomeCounts.pending = Math.max(0, outcomeCounts.pending - acceptedSecond);
+            const measuredTotal = Object.values(outcomeCounts).reduce((sum, value) => sum + value, 0);
+            const denominator = Math.max(1, Number(job.target_count || 0), measuredTotal);
+            for (const [status, count] of Object.entries(outcomeCounts)) {
+              const bar = acceptanceRowElement?.querySelector(`[data-acceptance-${status}-bar]`);
+              if (bar) bar.style.width = `${Math.min(100, count / denominator * 100)}%`;
+              const tag = acceptanceRowElement?.querySelector(`[data-acceptance-${status}-tag]`);
+              if (tag) tag.textContent = `${status[0].toUpperCase()}${status.slice(1)} ${count}`;
+            }
+            const accepted = acceptanceRowElement?.querySelector('[data-acceptance-accepted]');
+            if (accepted) accepted.textContent = String(outcomeCounts.accepted);
+          }
+        })
+        .catch(() => {});
+    }
+
     els.outreachAcceptanceBody.append(
       fragment
     );
