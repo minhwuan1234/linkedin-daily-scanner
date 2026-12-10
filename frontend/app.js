@@ -6453,8 +6453,16 @@ function renderConnectHistory(jobs) {
       name.textContent = getConnectCampaignLabel(job) || "Unnamed run";
       const status = document.createElement("span");
       status.className = "connect-history-run-status";
-      status.textContent = statusLabel(job.status || "pending");
+      const issue = String(job.last_error || "").trim();
+      const targetIssue = String(job.last_target_error || "").trim();
+      const isRetrying = Boolean(issue) && ["running", "pending"].includes(String(job.status || "").toLowerCase());
+      status.textContent = issue.includes("Worker stop requested") && job.status === "pending"
+        ? "Paused"
+        : issue.startsWith("Waiting for Connect quota:")
+        ? "Waiting"
+        : isRetrying ? "Retrying" : statusLabel(job.status || "pending");
       status.classList.toggle("is-completed", String(job.status || "").toLowerCase() === "completed");
+      status.classList.toggle("has-issue", Boolean(issue));
       const meta = document.createElement("span");
       meta.className = "connect-history-run-meta";
       const created = document.createElement("span");
@@ -6497,6 +6505,14 @@ function renderConnectHistory(jobs) {
       }
       progressWrap.append(progress, details);
       button.append(progressWrap);
+      if (issue || targetIssue) {
+        const error = document.createElement("span");
+        error.className = "connect-history-run-issue";
+        error.textContent = issue
+          ? `Batch issue: ${issue}`
+          : `Latest failed profile (${failedCount}): ${targetIssue}`;
+        button.append(error);
+      }
       button.addEventListener("click", () => {
         state.selectedConnectHistoryJobId = state.selectedConnectHistoryJobId === job.id
           ? null : job.id;

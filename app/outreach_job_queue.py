@@ -402,6 +402,29 @@ class OutreachJobQueue:
     # FAIL
     # =====================================================
 
+    def record_job_issue(
+        self,
+        *,
+        job_id: str,
+        error_message: str,
+        release: bool = False,
+    ) -> None:
+        """Show a worker issue while keeping unfinished targets resumable."""
+        now = _utc_now()
+        update_data = {
+            "last_error": str(error_message or "Unknown worker error"),
+            "updated_at": now,
+        }
+        if release:
+            update_data["status"] = "pending"
+        (
+            self.client.table(JOB_TABLE)
+            .update(update_data)
+            .eq("id", job_id)
+            .eq("status", "running")
+            .execute()
+        )
+
     def fail_job(
         self,
         *,

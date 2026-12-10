@@ -349,6 +349,7 @@ def _update_job_counters(
         "processed_count": processed_count,
         "success_count": success_count,
         "failed_count": failed_count,
+        "last_error": None,
         "updated_at": now,
     }
 

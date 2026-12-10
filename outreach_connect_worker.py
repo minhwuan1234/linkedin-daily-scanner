@@ -724,7 +724,7 @@ class OutreachConnectWorker:
     def _process_job(
         self,
         job: OutreachConnectJob,
-    ) -> None:
+    ) -> bool:
         print("")
         print("=" * 60)
         print("OUTREACH CONNECT JOB CLAIMED")
@@ -779,7 +779,7 @@ class OutreachConnectWorker:
                     "Job completed."
                 )
 
-                return
+                return True
 
             offset = 0
 
@@ -796,6 +796,14 @@ class OutreachConnectWorker:
                 turn = self._get_available_turn()
 
                 if turn is None:
+                    self.queue.record_job_issue(
+                        job_id=job.id,
+                        error_message=(
+                            "Waiting for Connect quota: all accounts reached "
+                            "their daily or weekly limit. Rechecking in "
+                            f"{NO_ACCOUNT_QUOTA_RECHECK_SECONDS}s."
+                        ),
+                    )
                     print("")
                     print(
                         "All Outreach accounts are at "
@@ -943,6 +951,8 @@ class OutreachConnectWorker:
                 offset,
             )
 
+            return True
+
         except Exception as exc:
             error_message = (
                 f"{type(exc).__name__}: "
@@ -958,22 +968,25 @@ class OutreachConnectWorker:
             )
 
             try:
-                self.queue.fail_job(
+                self.queue.record_job_issue(
                     job_id=job.id,
                     error_message=(
                         error_message
                     ),
+                    release=self._stop_requested,
                 )
 
             except Exception as queue_exc:
                 print(
                     (
-                        "Could not mark job failed: "
+                        "Could not record job issue: "
                         f"{type(queue_exc).__name__}: "
                         f"{queue_exc}"
                     ),
                     file=sys.stderr,
                 )
+
+            return False
 
     # =====================================================
     # STOP
@@ -1067,10 +1080,6 @@ def main() -> int:
         return 1
 
 
-if __name__ == "__main__":
-    raise SystemExit(
-        main()
-    )
 IDLE_POLL_SECONDS = 10
 
 PROFILE_DELAY_SECONDS = 2.5
@@ -1657,12 +1666,16 @@ class OutreachConnectWorker:
         )
 
         try:
+            retry_job = None
+            consecutive_errors = 0
             while not self._stop_requested:
-                if self._process_second_attempt_safely():
-                    continue
-                job = (
-                    self._claim_next_job_safely()
-                )
+                if retry_job is not None:
+                    job = retry_job
+                    retry_job = None
+                else:
+                    if self._process_second_attempt_safely():
+                        continue
+                    job = self._claim_next_job_safely()
 
                 if job is None:
                     self._sleep_interruptibly(
@@ -1670,9 +1683,15 @@ class OutreachConnectWorker:
                     )
                     continue
 
-                self._process_job(
-                    job
-                )
+                if self._process_job(job) is False:
+                    consecutive_errors += 1
+                    if not self._stop_requested:
+                        delay = min(300, 30 * 2 ** min(consecutive_errors - 1, 4))
+                        print(f"Retrying {job.job_code} in {delay}s after worker error.")
+                        self._sleep_interruptibly(delay)
+                        retry_job = job
+                    continue
+                consecutive_errors = 0
 
             return 0
 
@@ -1846,7 +1865,7 @@ class OutreachConnectWorker:
     def _process_job(
         self,
         job: OutreachConnectJob,
-    ) -> None:
+    ) -> bool:
         print("")
         print("=" * 60)
         print("OUTREACH CONNECT JOB CLAIMED")
@@ -1901,7 +1920,7 @@ class OutreachConnectWorker:
                     "Job completed."
                 )
 
-                return
+                return True
 
             offset = 0
 
@@ -1918,6 +1937,14 @@ class OutreachConnectWorker:
                 turn = self._get_available_turn()
 
                 if turn is None:
+                    self.queue.record_job_issue(
+                        job_id=job.id,
+                        error_message=(
+                            "Waiting for Connect quota: all accounts reached "
+                            "their daily or weekly limit. Rechecking in "
+                            f"{NO_ACCOUNT_QUOTA_RECHECK_SECONDS}s."
+                        ),
+                    )
                     print("")
                     print(
                         "All Outreach accounts are at "
@@ -2065,6 +2092,8 @@ class OutreachConnectWorker:
                 offset,
             )
 
+            return True
+
         except Exception as exc:
             error_message = (
                 f"{type(exc).__name__}: "
@@ -2080,22 +2109,25 @@ class OutreachConnectWorker:
             )
 
             try:
-                self.queue.fail_job(
+                self.queue.record_job_issue(
                     job_id=job.id,
                     error_message=(
                         error_message
                     ),
+                    release=self._stop_requested,
                 )
 
             except Exception as queue_exc:
                 print(
                     (
-                        "Could not mark job failed: "
+                        "Could not record job issue: "
                         f"{type(queue_exc).__name__}: "
                         f"{queue_exc}"
                     ),
                     file=sys.stderr,
                 )
+
+            return False
 
     # =====================================================
     # STOP

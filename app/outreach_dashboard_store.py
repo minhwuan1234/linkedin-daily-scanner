@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+import logging
 
 from app.postgres_client import Client, create_client
 
@@ -28,6 +29,7 @@ LOCAL_TIMEZONE = timezone(
 )
 
 SCHEDULER_NAME = "linkedin_outreach"
+logger = logging.getLogger(__name__)
 
 
 class OutreachDashboardStoreError(
@@ -455,6 +457,29 @@ def get_recent_jobs(
         )
         for row in rows
     ]
+
+
+def attach_latest_connect_target_errors(*, client: Client, jobs: list[dict]) -> None:
+    """Expose one concrete profile failure reason per batch in the light dashboard."""
+    failed_job_ids = [
+        job["id"] for job in jobs
+        if job.get("id") and _to_int(job.get("failed_count")) > 0
+    ]
+    if not failed_job_ids:
+        return
+    with client.connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT DISTINCT ON (job_id) job_id, last_error
+                FROM public.outreach_job_targets
+                WHERE job_id = ANY(%s::uuid[])
+                  AND status = 'failed'
+                  AND NULLIF(last_error, '') IS NOT NULL
+                ORDER BY job_id, updated_at DESC
+            """, (failed_job_ids,))
+            errors = {str(row["job_id"]): row["last_error"] for row in cur.fetchall()}
+    for job in jobs:
+        job["last_target_error"] = errors.get(job.get("id"))
 
 
 # =========================================================
@@ -1981,6 +2006,11 @@ def get_outreach_dashboard(
         client=client,
         limit=100,
     )
+
+    try:
+        attach_latest_connect_target_errors(client=client, jobs=recent_jobs)
+    except Exception:
+        logger.exception("Could not load latest Connect target errors")
 
     scheduler = get_scheduler_state(
         client=client
