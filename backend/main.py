@@ -20,6 +20,7 @@ from app.outreach_job_store import (
     create_connect_job,
     list_connect_campaigns,
 )
+from app.outreach_connect_retry import ConnectRetryUnavailable, retry_failed_connect_job
 from app.outreach_dashboard_store import (
     OutreachDashboardStoreError,
     get_outreach_dashboard,
@@ -494,6 +495,25 @@ async def create_outreach_connect_job(
 # =========================================================
 # OUTREACH ACCEPTANCE CHECK API
 # =========================================================
+
+
+@app.post("/api/outreach/connect/jobs/{job_id}/retry")
+async def retry_outreach_connect_job_api(job_id: str, request: Request) -> JSONResponse:
+    """Requeue failed and unprocessed profiles in the original Connect batch."""
+    token = os.getenv("OUTREACH_ADMIN_TOKEN", "").strip()
+    if len(token) < 32:
+        return JSONResponse(status_code=404, content={"detail": "Not Found"})
+    supplied = request.headers.get("authorization", "")
+    if not hmac.compare_digest(supplied.encode(), ("Bearer " + token).encode()):
+        return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+    try:
+        result = await run_in_threadpool(retry_failed_connect_job, job_id)
+    except ConnectRetryUnavailable as exc:
+        return JSONResponse(status_code=409, content={"ok": False, "error": str(exc)})
+    except Exception:
+        logger.exception("Could not retry Outreach Connect job %s", job_id)
+        return JSONResponse(status_code=500, content={"ok": False, "error": "Could not retry Connect job"})
+    return JSONResponse(content={"ok": True, "job": result})
 
 
 @app.delete(
